@@ -4,14 +4,12 @@
  * handleKeyEvent().
  */
 import './src/actions/include-main';
-import './src/actions/include-plugins';
 
 /**
  * Load configuration validator
  */
 
 import './src/configuration/validators/inputMethodSwitcherValidator';
-import './src/configuration/validators/remappingValidator';
 
 import * as vscode from 'vscode';
 import { activate as activateFunc } from './extensionBase';

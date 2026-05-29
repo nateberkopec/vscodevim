@@ -1,18 +1,7 @@
 import { Position, TextDocument } from 'vscode';
 import { RegisterAction } from '../actions/base';
 import { BaseMovement, IMovement, failedMovement } from '../actions/baseMotion';
-import {
-  ExpandingSelection,
-  MoveAroundBacktick,
-  MoveAroundCurlyBrace,
-  MoveAroundDoubleQuotes,
-  MoveAroundParentheses,
-  MoveAroundSingleQuotes,
-  MoveAroundSquareBracket,
-  MoveAroundTag,
-} from '../actions/motion';
 import { ChangeOperator } from '../actions/operator';
-import { Cursor } from '../common/motion/cursor';
 import { configuration } from '../configuration/configuration';
 import { Mode } from '../mode/mode';
 import { RegisterMode } from '../register/register';
@@ -170,114 +159,6 @@ export class SelectABigWord extends TextObject {
       start,
       stop,
     };
-  }
-}
-
-/**
- * This is a custom action that I (johnfn) added. It selects procedurally
- * larger blocks. e.g. if you had "blah (foo [bar 'ba|z'])" then it would
- * select 'baz' first. If you pressed af again, it'd then select [bar 'baz'],
- * and if you did it a third time it would select "(foo [bar 'baz'])".
- *
- * Very similar is the now built-in `editor.action.smartSelect.expand`
- */
-@RegisterAction
-export class SelectAnExpandingBlock extends ExpandingSelection {
-  keys = ['a', 'f'];
-  override modes = [Mode.Visual, Mode.VisualLine];
-
-  public override async execAction(
-    position: Position,
-    vimState: VimState,
-    firstIteration: boolean,
-    lastIteration: boolean,
-  ): Promise<IMovement> {
-    const blocks = [
-      new MoveAroundDoubleQuotes(),
-      new MoveAroundSingleQuotes(),
-      new MoveAroundBacktick(),
-      new MoveAroundCurlyBrace(),
-      new MoveAroundParentheses(),
-      new MoveAroundSquareBracket(),
-      new MoveAroundTag(),
-    ];
-    // ideally no state would change as we test each of the possible expansions
-    // a deep copy of vimState could work here but may be expensive
-    let ranges: IMovement[] = [];
-    for (const block of blocks) {
-      const cursorPos = new Position(position.line, position.character);
-      const cursorStartPos = new Position(
-        vimState.cursorStartPosition.line,
-        vimState.cursorStartPosition.character,
-      );
-      ranges.push(await block.execAction(cursorPos, vimState, firstIteration, lastIteration));
-      vimState.cursorStartPosition = cursorStartPos;
-    }
-
-    ranges = ranges.filter((range) => {
-      return !range.failed;
-    });
-
-    let smallestRange: Cursor | undefined;
-
-    for (const iMotion of ranges) {
-      const currentSelectedRange = new Cursor(
-        vimState.cursorStartPosition,
-        vimState.cursorStopPosition,
-      );
-      if (iMotion.failed) {
-        continue;
-      }
-
-      const range = new Cursor(iMotion.start, iMotion.stop);
-      let contender: Cursor | undefined;
-
-      if (
-        range.start.isBefore(currentSelectedRange.start) &&
-        range.stop.isAfter(currentSelectedRange.stop)
-      ) {
-        if (!smallestRange) {
-          contender = range;
-        } else {
-          if (range.start.isAfter(smallestRange.start) && range.stop.isBefore(smallestRange.stop)) {
-            contender = range;
-          }
-        }
-      }
-
-      if (contender) {
-        const areTheyEqual =
-          contender.equals(new Cursor(vimState.cursorStartPosition, vimState.cursorStopPosition)) ||
-          (vimState.currentMode === Mode.VisualLine &&
-            contender.start.line === vimState.cursorStartPosition.line &&
-            contender.stop.line === vimState.cursorStopPosition.line);
-
-        if (!areTheyEqual) {
-          smallestRange = contender;
-        }
-      }
-    }
-    if (!smallestRange) {
-      return {
-        start: vimState.cursorStartPosition,
-        stop: vimState.cursorStopPosition,
-      };
-    } else {
-      // revert relevant state changes
-      vimState.cursorStartPosition = new Position(
-        smallestRange.start.line,
-        smallestRange.start.character,
-      );
-      vimState.cursorStopPosition = new Position(
-        smallestRange.stop.line,
-        smallestRange.stop.character,
-      );
-      vimState.recordedState.operatorPositionDiff = undefined;
-      return {
-        start: smallestRange.start,
-        stop: smallestRange.stop,
-      };
-    }
   }
 }
 

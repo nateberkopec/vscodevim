@@ -8,16 +8,14 @@ import { DocumentContentChangeAction } from '../actions/commands/documentChange'
 import { QuitRecordMacro } from '../actions/commands/macro';
 import { ReplaceCharacter } from '../actions/commands/replace';
 import { MoveLineEnd } from '../actions/motion';
+import { NoopEasyMotion } from '../actions/noopEasyMotion';
 import { BaseOperator } from '../actions/operator';
-import { EasyMotion } from '../actions/plugins/easymotion/easymotion';
-import { SearchByNCharCommand } from '../actions/plugins/easymotion/easymotion.cmd';
 import { IBaseAction } from '../actions/types';
 import { Cursor } from '../common/motion/cursor';
 import { configuration } from '../configuration/configuration';
 import { decoration } from '../configuration/decoration';
 import { isLiteralMode, remapKey } from '../configuration/langmap';
 import { Notation } from '../configuration/notation';
-import { Remappers } from '../configuration/remapper';
 import { Jump } from '../jumps/jump';
 import { globalState } from '../state/globalState';
 import { RemapState } from '../state/remapState';
@@ -30,7 +28,7 @@ import { SpecialKeys } from '../util/specialKeys';
 import { scrollView } from '../util/util';
 import { VSCodeContext } from '../util/vscodeContext';
 import { BaseAction, BaseCommand, KeypressState, getRelevantAction } from './../actions/base';
-import { ActionOverrideCmdD, CommandNumber, CommandRegister } from './../actions/commands/actions';
+import { CommandRegister } from './../actions/commands/actions';
 import {
   BackspaceInInsertMode,
   ExitInsertMode,
@@ -41,7 +39,7 @@ import {
   TypeInInsertMode,
 } from './../actions/commands/insert';
 import { earlierOf, laterOf, sorted } from './../common/motion/position';
-import { ForceStopRemappingError, VimError } from './../error';
+import { VimError } from './../error';
 import { Register, RegisterMode } from './../register/register';
 import { RecordedState } from './../state/recordedState';
 import { VimState } from './../state/vimState';
@@ -80,7 +78,6 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
   private readonly disposables: vscode.Disposable[] = [];
   private readonly handlerMap: IModeHandlerMap;
-  private readonly remappers: Remappers;
 
   public internalSelectionsTracker = new InternalSelectionsTracker();
 
@@ -119,9 +116,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
   private constructor(handlerMap: IModeHandlerMap, textEditor: vscode.TextEditor) {
     this.handlerMap = handlerMap;
-    this.remappers = new Remappers();
-
-    this.vimState = new VimState(textEditor, new EasyMotion());
+    this.vimState = new VimState(textEditor, new NoopEasyMotion());
     this.remapState = new RemapState();
     this.disposables.push(this.vimState);
   }
@@ -141,16 +136,19 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       return;
     }
 
+    const primarySelection = selections[0];
     if (
-      !this.vimState.cursorStartPosition.isEqual(selections[0].anchor) ||
-      !this.vimState.cursorStopPosition.isEqual(selections[0].active)
+      !this.vimState.cursorStartPosition.isEqual(primarySelection.anchor) ||
+      !this.vimState.cursorStopPosition.isEqual(primarySelection.active)
     ) {
-      this.vimState.desiredColumn = selections[0].active.character;
+      this.vimState.desiredColumn = primarySelection.active.character;
     }
 
-    this.vimState.cursors = selections.map(({ active, anchor }) =>
-      active.isBefore(anchor) ? new Cursor(anchor.getLeft(), active) : new Cursor(anchor, active),
-    );
+    this.vimState.cursors = [
+      primarySelection.active.isBefore(primarySelection.anchor)
+        ? new Cursor(primarySelection.anchor.getLeft(), primarySelection.active)
+        : new Cursor(primarySelection.anchor, primarySelection.active),
+    ];
   }
 
   /**
@@ -194,6 +192,17 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
         e.selections.length
       }`,
     );
+
+    if (
+      e.selections.length > 1 &&
+      this.vimState.currentMode !== Mode.VisualBlock &&
+      !this.vimState.isFakeMultiCursor
+    ) {
+      this.vimState.cursor = Cursor.fromSelection(selection);
+      this.vimState.editor.selections = [selection];
+      this.updateView({ drawSelection: false, revealRange: false });
+      return;
+    }
 
     // If our previous cursors are not included on any of the current selections, then a snippet
     // must have been inserted.
@@ -472,13 +481,6 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       }
     }
 
-    // <C-d> triggers "add selection to next find match" by default,
-    // unless users explicity make <C-d>: true
-    // TODO: Destroy this silliness
-    if (key === '<C-d>' && !(configuration.handleKeys['<C-d>'] === true)) {
-      key = '<D-d>';
-    }
-
     this.vimState.cursorsInitialState = this.vimState.cursors;
     this.vimState.recordedState.commandList.push(key);
 
@@ -487,63 +489,25 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     const oldStatusBarText = StatusBar.getText();
     const oldWaitingForAnotherActionKey = this.vimState.recordedState.waitingForAnotherActionKey;
 
-    let handledAsRemap = false;
     let handledAsAction = false;
     try {
-      // Handling special case for '0'. From Vim documentation (:help :map-modes)
-      // Special case: While typing a count for a command in Normal mode, mapping zero
-      // is disabled. This makes it possible to map zero without making it impossible
-      // to type a count with a zero.
-      const preventZeroRemap =
-        key === '0' && this.vimState.recordedState.actionsRun.at(-1) instanceof CommandNumber;
-
-      // Check for remapped keys if:
-      // 1. We are not currently performing a non-recursive remapping
-      // 2. We are not typing '0' after starting to type a count
-      // 3. We are not waiting for another action key
-      //    Example: jj should not remap the second 'j', if jj -> <Esc> in insert mode
-      //             0 should not be remapped if typed after another number, like 10
-      //             for actions with multiple keys like 'gg' or 'fx' the second character
-      //           shouldn't be mapped
-      if (
-        !this.remapState.isCurrentlyPerformingNonRecursiveRemapping &&
-        !preventZeroRemap &&
-        !this.vimState.recordedState.waitingForAnotherActionKey
-      ) {
-        handledAsRemap = await this.remappers.sendKey(
-          this.vimState.recordedState.commandList,
-          this,
-        );
-      }
-
       this.vimState.recordedState.allowPotentialRemapOnFirstKey = true;
 
-      if (!handledAsRemap) {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-comparison
-        if (key === SpecialKeys.TimeoutFinished) {
-          // Remove the <TimeoutFinished> key and get the key before that. If the <TimeoutFinished>
-          // key was the last key, then 'key' will be undefined and won't be sent to handle action.
-          this.vimState.recordedState.commandList.pop();
-          key = this.vimState.recordedState.commandList.at(-1)!;
-        }
-        if (key !== undefined) {
-          handledAsAction = await this.handleKeyAsAnAction(key);
-        }
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-comparison
+      if (key === SpecialKeys.TimeoutFinished) {
+        // Remove the <TimeoutFinished> key and get the key before that. If the <TimeoutFinished>
+        // key was the last key, then 'key' will be undefined and won't be sent to handle action.
+        this.vimState.recordedState.commandList.pop();
+        key = this.vimState.recordedState.commandList.at(-1)!;
+      }
+      if (key !== undefined) {
+        handledAsAction = await this.handleKeyAsAnAction(key);
       }
     } catch (e) {
       this.internalSelectionsTracker.stopIgnoringIntermediateSelections();
       if (e instanceof VimError) {
         StatusBar.displayError(this.vimState, e);
         this.vimState.recordedState = new RecordedState();
-        if (this.remapState.isCurrentlyPerformingRemapping) {
-          // If we are handling a remap and we got a VimError stop handling the remap
-          // and discard the rest of the keys. We throw an Exception here to stop any other
-          // remapping handling steps and go straight to the 'finally' step of the remapper.
-          throw ForceStopRemappingError.fromVimError(e);
-        }
-      } else if (e instanceof ForceStopRemappingError) {
-        // If this is a ForceStopRemappingError rethrow it until it gets to the remapper
-        throw e;
       } else if (e instanceof Error) {
         e.message = `Failed to handle key \`${key}\`: ${e.message}`;
         throw e;
@@ -576,14 +540,6 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     this.vimState.recordedState.resetCommandList();
 
     Logger.trace(`handleKeyEvent('${printableKey}') took ${Date.now() - now}ms`);
-
-    // If we are handling a remap and the last movement failed stop handling the remap
-    // and discard the rest of the keys. We throw an Exception here to stop any other
-    // remapping handling steps and go straight to the 'finally' step of the remapper.
-    if (this.remapState.isCurrentlyPerformingRemapping && this.lastMovementFailed) {
-      this.lastMovementFailed = false;
-      throw new ForceStopRemappingError('Last movement failed');
-    }
 
     // Reset lastMovementFailed. Anyone who needed it has probably already handled it.
     // And keeping it past this point would make any following remapping force stop.
@@ -1434,15 +1390,8 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
        * It is meant as a patch to #880.
        * Extend this condition if it is the desired behaviour for other actions as well.
        */
-      const isLastCursorTracked =
-        this.vimState.recordedState.actionsRun.at(-1) instanceof ActionOverrideCmdD;
-
-      let cursorToTrack: Cursor;
-      if (isLastCursorTracked) {
-        cursorToTrack = this.vimState.cursors.at(-1)!;
-      } else {
-        cursorToTrack = this.vimState.cursor;
-      }
+      const isLastCursorTracked = false;
+      const cursorToTrack = this.vimState.cursor;
 
       const isCursorAboveRange = (visibleRange: vscode.Range): boolean =>
         visibleRange.start.line - cursorToTrack.stop.line >= 15;
@@ -1633,21 +1582,8 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       }
     }
 
-    const easyMotionDimRanges =
-      this.currentMode === Mode.EasyMotionInputMode &&
-      configuration.easymotionDimBackground &&
-      this.vimState.easyMotion.searchAction instanceof SearchByNCharCommand
-        ? [TextEditor.getDocumentRange(this.vimState.document)]
-        : [];
-    const easyMotionHighlightRanges =
-      this.currentMode === Mode.EasyMotionInputMode &&
-      this.vimState.easyMotion.searchAction instanceof SearchByNCharCommand
-        ? this.vimState.easyMotion.searchAction
-            .getMatches(this.vimState.cursorStopPosition, this.vimState)
-            .map((match) => match.toRange())
-        : [];
-    this.vimState.editor.setDecorations(decoration.easyMotionDimIncSearch, easyMotionDimRanges);
-    this.vimState.editor.setDecorations(decoration.easyMotionIncSearch, easyMotionHighlightRanges);
+    this.vimState.editor.setDecorations(decoration.easyMotionDimIncSearch, []);
+    this.vimState.editor.setDecorations(decoration.easyMotionIncSearch, []);
 
     for (const viewChange of this.vimState.postponedCodeViewChanges) {
       void vscode.commands.executeCommand(viewChange.command, viewChange.args);
@@ -1663,15 +1599,6 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
     // NOTE: this is not being awaited to save the 15-20ms block - I think this is fine
     void VSCodeContext.set('vim.mode', Mode[this.vimState.currentMode]);
-
-    // Tell VSCode that the cursor position changed, so it updates its highlights for `editor.occurrencesHighlight`.
-    const range = new vscode.Range(
-      this.vimState.cursorStartPosition,
-      this.vimState.cursorStopPosition,
-    );
-    if (!/\s+/.test(this.vimState.document.getText(range))) {
-      void vscode.commands.executeCommand('editor.action.wordHighlight.trigger');
-    }
   }
 
   dispose() {

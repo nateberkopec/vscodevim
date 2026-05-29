@@ -18,7 +18,6 @@ import {
   ITargetsConfiguration,
 } from './iconfiguration';
 
-import { SUPPORT_VIMRC } from 'platform/constants';
 import * as packagejson from '../../package.json';
 import { Mode } from '../mode/mode';
 
@@ -136,12 +135,6 @@ class Configuration implements IConfiguration {
       }
     }
 
-    if (SUPPORT_VIMRC && this.vimrc.enable) {
-      await import('./vimrc').then((vimrcModel) => {
-        return vimrcModel.vimrc.load(this);
-      });
-    }
-
     this.leader = Notation.NormalizeKey(this.leader, this.leaderDefault);
 
     this.clearKeyBindingsMaps();
@@ -151,7 +144,7 @@ class Configuration implements IConfiguration {
     // read package.json for bound keys
     // enable/disable certain key combinations
     this.boundKeyCombinations = [];
-    for (const keybinding of packagejson.contributes.keybindings) {
+    for (const keybinding of packagejson.contributes.keybindings as VSCodeKeybinding[]) {
       if (keybinding.when.includes('listFocus')) {
         continue;
       }
@@ -177,28 +170,11 @@ class Configuration implements IConfiguration {
     decoration.load(this);
 
     for (const boundKey of this.boundKeyCombinations) {
-      // By default, all key combinations are used
-      let useKey = true;
-
-      const handleKey = this.handleKeys[boundKey.key];
-      if (handleKey !== undefined) {
-        // enabled/disabled through `vim.handleKeys`
-        useKey = handleKey;
-      } else if (!this.useCtrlKeys && boundKey.key.slice(1, 3) === 'C-') {
-        // user has disabled CtrlKeys and the current key is a CtrlKey
-        // <C-c>, still needs to be captured to overrideCopy
-        if (boundKey.key === '<C-c>' && this.overrideCopy) {
-          useKey = true;
-        } else {
-          useKey = false;
-        }
-      }
-
-      void VSCodeContext.set(`vim.use${boundKey.key}`, useKey);
+      void VSCodeContext.set(`vim.use${boundKey.key}`, true);
     }
 
     void VSCodeContext.set('vim.overrideCopy', this.overrideCopy);
-    void VSCodeContext.set('vim.overrideCtrlC', this.overrideCopy || this.useCtrlKeys);
+    void VSCodeContext.set('vim.overrideCtrlC', true);
 
     // workaround for circular dependency that would
     // prevent packaging if we simply called `updateLangmap(configuration.langmap);`
@@ -232,7 +208,7 @@ class Configuration implements IConfiguration {
 
   shell = '';
 
-  useCtrlKeys = false;
+  useCtrlKeys = true;
 
   overrideCopy = true;
 
@@ -260,7 +236,7 @@ class Configuration implements IConfiguration {
   sneakUseIgnorecaseAndSmartcase = false;
   sneakReplacesF = false;
 
-  surround = true;
+  surround = false;
 
   argumentObjectSeparators = [','];
   argumentObjectOpeningDelimiters = ['(', '['];

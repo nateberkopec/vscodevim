@@ -2,7 +2,6 @@ import * as vscode from 'vscode';
 
 import { ExCommandLine, SearchCommandLine } from './src/cmd_line/commandLine';
 import { configuration } from './src/configuration/configuration';
-import { Notation } from './src/configuration/notation';
 import { Globals } from './src/globals';
 import { Jump } from './src/jumps/jump';
 import { Mode } from './src/mode/mode';
@@ -21,11 +20,6 @@ import { exCommandParser } from './src/vimscript/exCommandParser';
 let extensionContext: vscode.ExtensionContext;
 let previousActiveEditorUri: vscode.Uri | undefined;
 let lastClosedModeHandler: ModeHandler | null = null;
-
-interface ICodeKeybinding {
-  after?: string[];
-  commands?: Array<{ command: string; args: any[] }>;
-}
 
 export async function getAndUpdateModeHandler(
   forceSyncAndUpdate = false,
@@ -416,42 +410,6 @@ export async function activate(context: vscode.ExtensionContext, handleLocal: bo
     }
   });
 
-  registerCommand(context, 'vim.remap', async (args: ICodeKeybinding) => {
-    taskQueue.enqueueTask(async () => {
-      const mh = await getAndUpdateModeHandler();
-      if (mh === undefined) {
-        return;
-      }
-
-      if (!args) {
-        throw new Error(
-          "'args' is undefined. For this remap to work it needs to have 'args' with an '\"after\": string[]' and/or a '\"commands\": { command: string; args: any[] }[]'",
-        );
-      }
-
-      if (args.after) {
-        for (const key of args.after) {
-          await mh.handleKeyEvent(Notation.NormalizeKey(key, configuration.leader));
-        }
-      }
-
-      if (args.commands) {
-        for (const command of args.commands) {
-          // Check if this is a vim command by looking for :
-          if (command.command.startsWith(':')) {
-            await new ExCommandLine(
-              command.command.slice(1, command.command.length),
-              mh.vimState.currentMode,
-            ).run(mh.vimState);
-            mh.updateView();
-          } else {
-            await vscode.commands.executeCommand(command.command, command.args);
-          }
-        }
-      }
-    });
-  });
-
   registerCommand(context, 'toggleVim', async () => {
     configuration.disableExtension = !configuration.disableExtension;
     void toggleExtension(configuration.disableExtension, compositionState);
@@ -500,10 +458,6 @@ export async function activate(context: vscode.ExtensionContext, handleLocal: bo
       void modeHandler.updateView({ drawSelection: true, revealRange: false });
     }
   }
-
-  // Disable automatic keyboard navigation in lists, so it doesn't interfere
-  // with our list navigation keybindings
-  await VSCodeContext.set('listAutomaticKeyboardNavigation', false);
 
   await toggleExtension(configuration.disableExtension, compositionState);
 

@@ -1,10 +1,10 @@
 {
-  "name": "vim",
-  "displayName": "Vim",
-  "description": "Vim emulation for Visual Studio Code",
+  "name": "vscodevim-core",
+  "displayName": "Vim Core",
+  "description": "Core-only VSCodeVim fork: modal editing, motions/operators, text objects, search/Ex, registers/macros, and UI ergonomics.",
   "icon": "images/icon.png",
   "version": "1.32.4",
-  "publisher": "vscodevim",
+  "publisher": "nateberkopec",
   "sponsor": {
     "url": "https://github.com/sponsors/J-Fields"
   },
@@ -20,11 +20,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/VSCodeVim/Vim.git"
+    "url": "https://github.com/nateberkopec/vscodevim.git"
   },
-  "homepage": "https://github.com/VSCodeVim/Vim",
+  "homepage": "https://github.com/nateberkopec/vscodevim",
   "bugs": {
-    "url": "https://github.com/VSCodeVim/Vim/issues"
+    "url": "https://github.com/nateberkopec/vscodevim/issues"
   },
   "engines": {
     "vscode": "^1.74.0"
@@ -41,7 +41,7 @@
     "onStartupFinished",
     "onCommand:type"
   ],
-  "qna": "https://github.com/VSCodeVim/Vim/discussions",
+  "qna": "https://github.com/nateberkopec/vscodevim/issues",
   "main": "./out/extension",
   "browser": "./out/extensionWeb",
   "capabilities": {
@@ -59,11 +59,6 @@
       {
         "command": "vim.showQuickpickCmdLine",
         "title": "Vim: Show Command Line"
-      },
-      {
-        "command": "vim.editVimrc",
-        "enablement": "!isWeb",
-        "title": "Vim: Edit .vimrc"
       }
     ],
     "keybindings": [
@@ -71,11 +66,6 @@
         "key": "Escape",
         "command": "extension.vim_escape",
         "when": "editorTextFocus && vim.active && !inDebugRepl"
-      },
-      {
-        "key": "Escape",
-        "command": "notebook.cell.quitEdit",
-        "when": "inputFocus && notebookEditorFocused && !editorHasSelection && !editorHoverVisible && vim.active && vim.mode == 'Normal'"
       },
       {
         "key": "Home",
@@ -143,41 +133,6 @@
         "when": "editorTextFocus && vim.active && !inDebugRepl && !suggestWidgetVisible && !parameterHintsVisible"
       },
       {
-        "key": "g g",
-        "command": "list.focusFirst",
-        "when": "listFocus && !inputFocus"
-      },
-      {
-        "key": "h",
-        "command": "list.collapse",
-        "when": "listFocus && !inputFocus"
-      },
-      {
-        "key": "j",
-        "command": "list.focusDown",
-        "when": "listFocus && !inputFocus"
-      },
-      {
-        "key": "k",
-        "command": "list.focusUp",
-        "when": "listFocus && !inputFocus"
-      },
-      {
-        "key": "l",
-        "command": "list.select",
-        "when": "listFocus && !inputFocus"
-      },
-      {
-        "key": "o",
-        "command": "list.toggleExpand",
-        "when": "listFocus && !inputFocus"
-      },
-      {
-        "key": "/",
-        "command": "list.toggleKeyboardNavigation",
-        "when": "listFocus && !inputFocus && listSupportsKeyboardNavigation"
-      },
-      {
         "key": "ctrl+a",
         "command": "extension.vim_ctrl+a",
         "when": "editorTextFocus && vim.active && vim.use<C-a> && !inDebugRepl"
@@ -196,11 +151,6 @@
         "key": "ctrl+d",
         "command": "extension.vim_ctrl+d",
         "when": "editorTextFocus && vim.active && vim.use<C-d> && !inDebugRepl"
-      },
-      {
-        "key": "ctrl+d",
-        "command": "list.focusPageDown",
-        "when": "listFocus && !inputFocus"
       },
       {
         "key": "ctrl+e",
@@ -288,11 +238,6 @@
         "when": "editorTextFocus && vim.active && vim.use<C-u> && !inDebugRepl"
       },
       {
-        "key": "ctrl+u",
-        "command": "list.focusPageUp",
-        "when": "listFocus && !inputFocus"
-      },
-      {
         "key": "ctrl+v",
         "command": "extension.vim_ctrl+v",
         "when": "editorTextFocus && vim.active && vim.use<C-v> && !inDebugRepl"
@@ -378,11 +323,6 @@
         "when": "editorTextFocus && vim.active && vim.use<C-space> && !inDebugRepl && vim.mode != 'Insert'"
       },
       {
-        "key": "shift+G",
-        "command": "list.focusLast",
-        "when": "listFocus && !inputFocus"
-      },
-      {
         "key": "ctrl+backspace",
         "command": "extension.vim_ctrl+backspace",
         "when": "editorTextFocus && vim.active && vim.use<C-BS> && vim.mode != 'Insert' && !inDebugRepl"
@@ -413,74 +353,15 @@
         "when": "editorTextFocus && vim.active && vim.use<D-c> && vim.overrideCopy && !inDebugRepl"
       },
       {
-        "key": "cmd+d",
-        "command": "extension.vim_cmd+d",
-        "when": "editorTextFocus && vim.active && vim.use<D-d> && !inDebugRepl"
-      },
-      {
         "key": "cmd+v",
         "command": "extension.vim_cmd+v",
         "when": "editorTextFocus && vim.active && vim.use<D-v> && vim.mode == 'CommandlineInProgress' && !inDebugRepl || editorTextFocus && vim.active && vim.use<D-v> && vim.mode == 'SearchInProgressMode' && !inDebugRepl"
-      },
-      {
-        "key": "ctrl+alt+down",
-        "linux": "shift+alt+down",
-        "mac": "cmd+alt+down",
-        "command": "extension.vim_cmd+alt+down",
-        "when": "editorTextFocus && vim.active && !inDebugRepl"
-      },
-      {
-        "key": "ctrl+alt+up",
-        "linux": "shift+alt+up",
-        "mac": "cmd+alt+up",
-        "command": "extension.vim_cmd+alt+up",
-        "when": "editorTextFocus && vim.active && !inDebugRepl"
-      },
-      {
-        "key": "j",
-        "command": "notebook.focusNextEditor",
-        "when": "vim.mode == 'Normal' && editorTextFocus && inputFocus && notebookEditorFocused && notebookEditorCursorAtBoundary != 'none' && notebookEditorCursorAtBoundary != 'top'"
-      },
-      {
-        "key": "k",
-        "command": "notebook.focusPreviousEditor",
-        "when": "vim.mode == 'Normal' && editorTextFocus && inputFocus && notebookEditorFocused && notebookEditorCursorAtBoundary != 'bottom' && notebookEditorCursorAtBoundary != 'none'"
       }
     ],
     "configuration": {
       "title": "Vim",
       "type": "object",
       "properties": {
-        "vim.normalModeKeyBindings": {
-          "type": "array",
-          "markdownDescription": "Remapped keys in Normal mode. Allows mapping to Vim commands or VS Code actions. See [README](https://github.com/VSCodeVim/Vim/#key-remapping) for details.",
-          "scope": "application"
-        },
-        "vim.normalModeKeyBindingsNonRecursive": {
-          "type": "array",
-          "markdownDescription": "Non-recursive remapped keys in Normal mode. Allows mapping to Vim commands or VS Code actions. See [README](https://github.com/VSCodeVim/Vim/#key-remapping) for details.",
-          "scope": "application"
-        },
-        "vim.operatorPendingModeKeyBindings": {
-          "type": "array",
-          "markdownDescription": "Remapped keys in OperatorPending mode. Allows mapping to Vim commands or VS Code actions. See [README](https://github.com/VSCodeVim/Vim/#key-remapping) for details.",
-          "scope": "application"
-        },
-        "vim.operatorPendingModeKeyBindingsNonRecursive": {
-          "type": "array",
-          "markdownDescription": "Non-recursive remapped keys in OperatorPending mode. Allows mapping to Vim commands or VS Code actions. See [README](https://github.com/VSCodeVim/Vim/#key-remapping) for details.",
-          "scope": "application"
-        },
-        "vim.useCtrlKeys": {
-          "type": "boolean",
-          "markdownDescription": "Enable some Vim Ctrl key commands that override otherwise common operations, like `Ctrl+C`.",
-          "default": true
-        },
-        "vim.leader": {
-          "type": "string",
-          "markdownDescription": "What key should `<leader>` map to in remappings?",
-          "default": "\\"
-        },
         "vim.searchHighlightColor": {
           "type": "string",
           "markdownDescription": "Background color of non-current search matches. The color must not be opaque so as not to hide underlying decorations. Uses `#editor.findMatchHighlightColor#` from current theme if undefined."
@@ -535,54 +416,12 @@
           "description": "Override VS Code's copy command with our own copy command, which works better with VSCodeVim. Turn this off if copying is not working.",
           "default": true
         },
-        "vim.insertModeKeyBindings": {
-          "type": "array",
-          "markdownDescription": "Remapped keys in Insert mode. Allows mapping to Vim commands or VS Code actions. See [README](https://github.com/VSCodeVim/Vim/#key-remapping) for details.",
-          "scope": "application"
-        },
-        "vim.insertModeKeyBindingsNonRecursive": {
-          "type": "array",
-          "markdownDescription": "Non-recursive keybinding overrides to use for Insert mode. Allows mapping to Vim commands or VS Code actions. See [README](https://github.com/VSCodeVim/Vim/#key-remapping) for details.",
-          "scope": "application"
-        },
-        "vim.visualModeKeyBindings": {
-          "type": "array",
-          "markdownDescription": "Remapped keys in Visual mode. Allows mapping to Vim commands or VS Code actions. See [README](https://github.com/VSCodeVim/Vim/#key-remapping) for details.",
-          "scope": "application"
-        },
-        "vim.visualModeKeyBindingsNonRecursive": {
-          "type": "array",
-          "markdownDescription": "Non-recursive keybinding overrides to use for Visual mode. Allows mapping to Vim commands or VS Code actions. See [README](https://github.com/VSCodeVim/Vim/#key-remapping) for details.",
-          "scope": "application"
-        },
-        "vim.commandLineModeKeyBindings": {
-          "type": "array",
-          "markdownDescription": "Remapped keys in command line mode. Allows mapping to Vim commands or VS Code actions. See [README](https://github.com/VSCodeVim/Vim/#key-remapping) for details.",
-          "scope": "application"
-        },
-        "vim.commandLineModeKeyBindingsNonRecursive": {
-          "type": "array",
-          "markdownDescription": "Non-recursive keybinding overrides to use for command line mode. Allows mapping to Vim commands or VS Code actions. See [README](https://github.com/VSCodeVim/Vim/#key-remapping) for details.",
-          "scope": "application"
-        },
         "vim.textwidth": {
           "type": "number",
           "markdownDescription": "Width to word-wrap to when using `gq`.",
           "default": 80,
           "scope": "language-overridable",
           "minimum": 1
-        },
-        "vim.timeout": {
-          "type": "number",
-          "description": "Timeout in milliseconds for remapped commands.",
-          "default": 1000,
-          "minimum": 0
-        },
-        "vim.maxmapdepth": {
-          "type": "number",
-          "description": "Maximum number of times a mapping is done without resulting in a character to be used.",
-          "default": 1000,
-          "minimum": 0
         },
         "vim.scroll": {
           "type": "number",
@@ -620,152 +459,10 @@
           "default": "(:),{:},[:]",
           "pattern": "^(.:.)?(,.:.)*$"
         },
-        "vim.camelCaseMotion.enable": {
-          "type": "boolean",
-          "markdownDescription": "Enable the [CamelCaseMotion](https://github.com/bkad/CamelCaseMotion) plugin for Vim.",
-          "default": false
-        },
-        "vim.easymotion": {
-          "type": "boolean",
-          "markdownDescription": "Enable the [EasyMotion](https://github.com/easymotion/vim-easymotion) plugin for Vim.",
-          "default": false
-        },
-        "vim.easymotionMarkerBackgroundColor": {
-          "type": "string",
-          "default": "#0000",
-          "description": "Set a custom background color for EasyMotion markers."
-        },
-        "vim.easymotionMarkerForegroundColorOneChar": {
-          "type": "string",
-          "default": "#ff0000",
-          "description": "Set a custom color for the text on one character long markers."
-        },
-        "vim.easymotionMarkerForegroundColorTwoCharFirst": {
-          "type": "string",
-          "default": "#ffb400",
-          "description": "Set a custom color for the first character on two character long markers."
-        },
-        "vim.easymotionMarkerForegroundColorTwoCharSecond": {
-          "type": "string",
-          "default": "#b98300",
-          "description": "Set a custom color for the second character on two character long markers."
-        },
-        "vim.easymotionIncSearchForegroundColor": {
-          "type": "string",
-          "default": "#7fbf00",
-          "markdownDescription": "Set a custom color for the easymotion search n-character (default `<leader><leader>/`)."
-        },
-        "vim.easymotionDimColor": {
-          "type": "string",
-          "default": "#777777",
-          "markdownDescription": "Set a custom color for the easymotion dimmed characters when `#vim.easymotionDimBackground#` is set to true."
-        },
-        "vim.easymotionDimBackground": {
-          "type": "boolean",
-          "description": "Whether to dim other text while markers are visible.",
-          "default": true
-        },
-        "vim.easymotionMarkerFontWeight": {
-          "type": "string",
-          "description": "Set the font weight of the marker text.",
-          "default": "bold"
-        },
-        "vim.easymotionKeys": {
-          "type": "string",
-          "description": "Set the characters used for jump marker name.",
-          "default": "hklyuiopnm,qwertzxcvbasdgjf;"
-        },
-        "vim.easymotionJumpToAnywhereRegex": {
-          "type": "string",
-          "description": "Regex matches for JumpToAnywhere motion.",
-          "default": "\\b[A-Za-z0-9]|[A-Za-z0-9]\\b|_.|#.|[a-z][A-Z]"
-        },
-        "vim.replaceWithRegister": {
-          "type": "boolean",
-          "markdownDescription": "Enable the [ReplaceWithRegister](https://github.com/vim-scripts/ReplaceWithRegister) plugin for Vim.",
-          "default": false
-        },
         "vim.smartRelativeLine": {
           "type": "boolean",
           "markdownDescription": "`#editor.lineNumbers#` is determined by the active Vim mode, absolute when in insert or disabled mode, relative otherwise.",
           "default": false
-        },
-        "vim.targets.enable": {
-          "type": "boolean",
-          "markdownDescription": "Enable [targets.vim](https://github.com/wellle/targets.vim#quote-text-objects) plugin (not fully implemented yet).",
-          "default": false
-        },
-        "vim.targets.bracketObjects.enable": {
-          "type": "boolean",
-          "markdownDescription": "Enable last/next movements for bracket objects.",
-          "default": true
-        },
-        "vim.targets.smartQuotes.enable": {
-          "type": "boolean",
-          "markdownDescription": "Enable the smart quotes movements from [targets.vim](https://github.com/wellle/targets.vim#quote-text-objects).",
-          "default": true
-        },
-        "vim.targets.smartQuotes.breakThroughLines": {
-          "type": "boolean",
-          "markdownDescription": "Whether to break through lines when using [n]ext/[l]ast motion, see [targets.vim#next-and-last-quote](https://github.com/wellle/targets.vim#next-and-last-quote).",
-          "default": true
-        },
-        "vim.targets.smartQuotes.aIncludesSurroundingSpaces": {
-          "type": "boolean",
-          "markdownDescription": "Whether to use default Vim behavior when using `a` (e.g. `da'`) which include surrounding spaces, or not, as for other text objects.",
-          "default": true
-        },
-        "vim.sneak": {
-          "type": "boolean",
-          "markdownDescription": "Enable the [Sneak](https://github.com/justinmk/vim-sneak) plugin for Vim.",
-          "default": false
-        },
-        "vim.sneakUseIgnorecaseAndSmartcase": {
-          "type": "boolean",
-          "markdownDescription": "Case sensitivity is determined by `#vim.ignorecase#` and `#vim.smartcase#`.",
-          "default": false
-        },
-        "vim.sneakReplacesF": {
-          "type": "boolean",
-          "markdownDescription": "Use single-character [Sneak](https://github.com/justinmk/vim-sneak) instead of Vim's native `f`.",
-          "default": false
-        },
-        "vim.surround": {
-          "type": "boolean",
-          "markdownDescription": "Enable the [Surround](https://github.com/tpope/vim-surround) plugin for Vim.",
-          "default": true
-        },
-        "vim.argumentObjectSeparators": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "markdownDescription": "Set separators for the argument text object.",
-          "default": [
-            ","
-          ]
-        },
-        "vim.argumentObjectOpeningDelimiters": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "markdownDescription": "Set opening delimiters for the argument text object.",
-          "default": [
-            "(",
-            "["
-          ]
-        },
-        "vim.argumentObjectClosingDelimiters": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "markdownDescription": "Set closing delimiters for the argument text object.",
-          "default": [
-            ")",
-            "]"
-          ]
         },
         "vim.hlsearch": {
           "type": "boolean",
@@ -822,15 +519,6 @@
             "comment"
           ],
           "markdownDescription": "List of document URI schemes that should automatically start in Insert mode. For example, use `[\"comment\"]` for GitHub PR comment editors, or `[\"comment\", \"gitlens\"]` for multiple schemes."
-        },
-        "vim.handleKeys": {
-          "type": "object",
-          "description": "Delegate certain key combinations back to VS Code to be handled natively.",
-          "default": {
-            "<C-d>": true,
-            "<C-s>": false,
-            "<C-z>": false
-          }
         },
         "vim.statusBarColorControl": {
           "type": "boolean",
@@ -925,39 +613,6 @@
             "#ffffff"
           ]
         },
-        "vim.statusBarColors.easymotionmode": {
-          "type": [
-            "string",
-            "array"
-          ],
-          "description": "Status bar color when in EasyMotion mode.",
-          "default": [
-            "#007acc",
-            "#ffffff"
-          ]
-        },
-        "vim.statusBarColors.easymotioninputmode": {
-          "type": [
-            "string",
-            "array"
-          ],
-          "description": "Status bar color when in EasyMotionInput mode.",
-          "default": [
-            "#007acc",
-            "#ffffff"
-          ]
-        },
-        "vim.statusBarColors.surroundinputmode": {
-          "type": [
-            "string",
-            "array"
-          ],
-          "description": "Status bar color when in SurroundInput mode.",
-          "default": [
-            "#007acc",
-            "#ffffff"
-          ]
-        },
         "vim.visualstar": {
           "type": "boolean",
           "markdownDescription": "In Visual mode, start a search with `*` or `#` using the current selection.",
@@ -1004,15 +659,6 @@
           "markdownDescription": "Path to Neovim configuration file. `#vim.neovimUseConfigFile#` must be enabled. If path is left blank, Neovim will use its default config path, i.e. `~/.config/nvim/init.vim` or 'C:\\Users\\USERNAME\\AppData\\Local\\nvim\\init.vim'.",
           "default": "",
           "scope": "machine"
-        },
-        "vim.vimrc.enable": {
-          "type": "boolean",
-          "markdownDescription": "Use key mappings from a `.vimrc` file.",
-          "default": false
-        },
-        "vim.vimrc.path": {
-          "type": "string",
-          "markdownDescription": "Path to a Vim configuration file. If unset, it will check for `$HOME/.vscodevimrc`, `$HOME/.vimrc`, `$HOME/_vimrc`, and `$HOME/.config/nvim/init.vim`, in that order."
         },
         "vim.substituteGlobalFlag": {
           "type": "boolean",
@@ -1162,10 +808,6 @@
           "type": "string",
           "description": "Path to the shell to use for `!` and `:!` commands.",
           "default": ""
-        },
-        "vim.langmap": {
-          "type": "string",
-          "description": "Language map for alternate keyboard layouts. When you are typing text in Insert (or Replace, etc.) mode, the characters are inserted derectly. Otherwise, they are translated based on the provided map."
         }
       }
     },
